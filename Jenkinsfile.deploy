@@ -1,0 +1,40 @@
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'IMAGE', defaultValue: '', description: 'Docker image')
+        string(name: 'CONTAINER_NAME', defaultValue: '', description: 'Container name')
+        string(name: 'HOST_PORT', defaultValue: '', description: 'Host port')
+    }
+
+    stages {
+        stage('Pull Image') {
+            steps {
+                script {
+                    docker.withRegistry(
+                        'https://index.docker.io/v1/',
+                        'dockerhub-credentials'
+                    ) {
+                        docker.image(params.IMAGE).pull()
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh '''
+                    if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+                        docker rm -f "$CONTAINER_NAME"
+                    fi
+
+                    docker run -d \
+                        --name "$CONTAINER_NAME" \
+                        --expose "$HOST_PORT" \
+                        -p "$HOST_PORT:3000" \
+                        "$IMAGE"
+                '''
+            }
+        }
+    }
+}
