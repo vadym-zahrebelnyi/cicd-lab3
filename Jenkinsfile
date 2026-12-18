@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -15,7 +14,7 @@ pipeline {
     }
 
     stages {
-        stage('Configure') {
+        stage('Checkout') {
             steps {
                 script {
                     def environments = [
@@ -41,16 +40,12 @@ pipeline {
                     env.CONTAINER_NAME = config.container
                     env.HOST_PORT = config.port
                 }
-            }
-        }
 
-        stage('Checkout') {
-            steps {
                 checkout scm
             }
         }
 
-        stage('Install Dependencies') {
+        stage('Build') {
             steps {
                 sh 'npm install'
             }
