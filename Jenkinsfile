@@ -1,3 +1,5 @@
+@Library('cicd-shared') _
+
 pipeline {
     agent any
 
@@ -17,26 +19,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 script {
-                    def environments = [
-                        main: [
-                            image: 'nodemain',
-                            container: 'nodemain',
-                            port: '3000',
-                            deployJob: 'Deploy_to_main'
-                        ],
-                        dev: [
-                            image: 'nodedev',
-                            container: 'nodedev',
-                            port: '3001',
-                            deployJob: 'Deploy_to_dev'
-                        ]
-                    ]
-
-                    def config = environments[env.BRANCH_NAME]
-
-                    if (config == null) {
-                        error "Unsupported branch: ${env.BRANCH_NAME}"
-                    }
+                    def config = environments.forBranch(env.BRANCH_NAME)
 
                     env.IMAGE_NAME = config.image
                     env.CONTAINER_NAME = config.container
@@ -62,25 +45,8 @@ pipeline {
 
         stage('Build and Push Image') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-credentials',
-                        usernameVariable: 'DOCKERHUB_USER',
-                        passwordVariable: 'DOCKERHUB_TOKEN'
-                    )
-                ]) {
-                    script {
-                        env.FULL_IMAGE =
-                            "${env.DOCKERHUB_USER}/${env.IMAGE_NAME}:v1.0"
-
-                        docker.withRegistry(
-                            'https://index.docker.io/v1/',
-                            'dockerhub-credentials'
-                        ) {
-                            def image = docker.build(env.FULL_IMAGE)
-                            image.push()
-                        }
-                    }
+                script {
+                    env.FULL_IMAGE = dockerOps.pushImage(env.IMAGE_NAME)
                 }
             }
         }

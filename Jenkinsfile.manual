@@ -1,3 +1,5 @@
+@Library('cicd-shared') _
+
 pipeline {
     agent any
 
@@ -19,40 +21,15 @@ pipeline {
         stage('Deploy') {
             steps {
                 script {
-                    def environments = [
-                        main: [
-                            image: 'nodemain',
-                            container: 'nodemain',
-                            port: '3000'
-                        ],
-                        dev: [
-                            image: 'nodedev',
-                            container: 'nodedev',
-                            port: '3001'
-                        ]
-                    ]
-
-                    def config = environments[params.TARGET_ENV]
+                    def config = environments.forBranch(params.TARGET_ENV)
                     def image = "${config.image}:${params['Image tag']}"
 
-                    env.IMAGE_NAME = image
-                    env.CONTAINER_NAME = config.container
-                    env.HOST_PORT = config.port
+                    dockerOps.deployContainer(
+                        image,
+                        config.container,
+                        config.port
+                    )
                 }
-
-                sh '''
-                    docker image inspect "$IMAGE_NAME" >/dev/null
-
-                    if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-                        docker rm -f "$CONTAINER_NAME"
-                    fi
-
-                    docker run -d \
-                        --name "$CONTAINER_NAME" \
-                        --expose "$HOST_PORT" \
-                        -p "$HOST_PORT:3000" \
-                        "$IMAGE_NAME"
-                '''
             }
         }
     }
