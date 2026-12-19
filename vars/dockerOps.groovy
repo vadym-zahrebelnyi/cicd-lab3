@@ -1,4 +1,4 @@
-def pushImage(String imageName, String tag = 'v1.0') {
+def buildImage(String imageName, String tag = 'v1.0') {
     def fullImage
 
     withCredentials([
@@ -9,16 +9,32 @@ def pushImage(String imageName, String tag = 'v1.0') {
         )
     ]) {
         fullImage = "${env.DOCKERHUB_USER}/${imageName}:${tag}"
-
-        docker.withRegistry(
-            'https://index.docker.io/v1/',
-            'dockerhub-credentials'
-        ) {
-            docker.build(fullImage).push()
-        }
+        docker.build(fullImage)
     }
 
     return fullImage
+}
+
+def scanImage(String image) {
+    withEnv(["IMAGE=${image}"]) {
+        sh '''
+            trivy --config "" image \
+                --scanners vuln \
+                --exit-code 0 \
+                --format json \
+                --output trivy-report.json \
+                "$IMAGE"
+        '''
+    }
+}
+
+def pushImage(String image) {
+    docker.withRegistry(
+        'https://index.docker.io/v1/',
+        'dockerhub-credentials'
+    ) {
+        docker.image(image).push()
+    }
 }
 
 def pullImage(String image) {

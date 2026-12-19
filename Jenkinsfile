@@ -43,10 +43,31 @@ pipeline {
             }
         }
 
-        stage('Build and Push Image') {
+        stage('Build Image') {
             steps {
                 script {
-                    env.FULL_IMAGE = dockerOps.pushImage(env.IMAGE_NAME)
+                    env.FULL_IMAGE = dockerOps.buildImage(env.IMAGE_NAME)
+                }
+            }
+        }
+
+        stage('Security Scan') {
+            steps {
+                script {
+                    dockerOps.scanImage(env.FULL_IMAGE)
+                }
+
+                archiveArtifacts(
+                    artifacts: 'trivy-report.json',
+                    fingerprint: true
+                )
+            }
+        }
+
+        stage('Push Image') {
+            steps {
+                script {
+                    dockerOps.pushImage(env.FULL_IMAGE)
                 }
             }
         }
