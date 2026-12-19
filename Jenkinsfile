@@ -11,10 +11,6 @@ pipeline {
         CI = 'true'
     }
 
-    tools {
-        nodejs 'node'
-    }
-
     stages {
         stage('Checkout') {
             steps {
@@ -32,14 +28,36 @@ pipeline {
         }
 
         stage('Build') {
+            agent {
+                docker {
+                    image 'node:7.8.0'
+                    reuseNode true
+                    args '--user 101:103 -e HOME=/tmp'
+                }
+            }
+
             steps {
                 sh 'npm install'
             }
         }
 
         stage('Test') {
+            agent {
+                docker {
+                    image 'node:7.8.0'
+                    reuseNode true
+                    args '--user 101:103 -e HOME=/tmp'
+                }
+            }
+
             steps {
                 sh 'npm test'
+            }
+        }
+
+        stage('Lint Dockerfile') {
+            steps {
+                sh 'docker run --rm -i hadolint/hadolint < Dockerfile'
             }
         }
 
