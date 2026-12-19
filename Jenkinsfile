@@ -1,3 +1,4 @@
+
 @Library('cicd-shared') _
 
 pipeline {
@@ -55,7 +56,7 @@ pipeline {
             }
         }
 
-        stage('Lint Dockerfile') {
+        stage('Lint (Hadolint)') {
             steps {
                 sh 'docker run --rm -i hadolint/hadolint < Dockerfile'
             }
@@ -69,7 +70,7 @@ pipeline {
             }
         }
 
-        stage('Security Scan') {
+        stage('Security Scan (Trivy)') {
             steps {
                 script {
                     dockerOps.scanImage(env.FULL_IMAGE)
