@@ -18,12 +18,19 @@ def buildImage(String imageName, String tag = 'v1.0') {
 def scanImage(String image) {
     withEnv(["IMAGE=${image}"]) {
         sh '''
-            trivy --config "" image \
+            trivy --config "" --cache-dir /var/lib/jenkins/.cache/trivy image \
                 --scanners vuln \
                 --exit-code 0 \
                 --format json \
                 --output trivy-report.json \
                 "$IMAGE"
+
+            echo "Vulnerability Report:"
+
+            trivy --config "" --cache-dir /var/lib/jenkins/.cache/trivy convert \
+                --scanners vuln \
+                --format table \
+                trivy-report.json
         '''
     }
 }
