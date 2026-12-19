@@ -21,12 +21,14 @@ pipeline {
                         main: [
                             image: 'nodemain',
                             container: 'nodemain',
-                            port: '3000'
+                            port: '3000',
+                            deployJob: 'Deploy_to_main'
                         ],
                         dev: [
                             image: 'nodedev',
                             container: 'nodedev',
-                            port: '3001'
+                            port: '3001',
+                            deployJob: 'Deploy_to_dev'
                         ]
                     ]
 
@@ -39,6 +41,7 @@ pipeline {
                     env.IMAGE_NAME = config.image
                     env.CONTAINER_NAME = config.container
                     env.HOST_PORT = config.port
+                    env.DEPLOY_JOB = config.deployJob
                 }
 
                 checkout scm
@@ -57,25 +60,42 @@ pipeline {
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Build and Push Image') {
             steps {
-                sh 'docker build -t ${IMAGE_NAME}:v1.0 .'
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    script {
+                        env.FULL_IMAGE =
+                            "${env.DOCKERHUB_USER}/${env.IMAGE_NAME}:v1.0"
+
+                        docker.withRegistry(
+                            'https://index.docker.io/v1/',
+                            'dockerhub-credentials'
+                        ) {
+                            def image = docker.build(env.FULL_IMAGE)
+                            image.push()
+                        }
+                    }
+                }
             }
         }
 
-        stage('Deploy') {
+        stage('Trigger Deployment') {
             steps {
-                sh '''
-                    if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-                        docker rm -f "$CONTAINER_NAME"
-                    fi
-
-                    docker run -d \
-                        --name "$CONTAINER_NAME" \
-                        --expose "$HOST_PORT" \
-                        -p "$HOST_PORT:3000" \
-                        "$IMAGE_NAME:v1.0"
-                '''
+                build(
+                    job: env.DEPLOY_JOB,
+                    parameters: [
+                        string(name: 'IMAGE', value: env.FULL_IMAGE),
+                        string(name: 'CONTAINER_NAME', value: env.CONTAINER_NAME),
+                        string(name: 'HOST_PORT', value: env.HOST_PORT)
+                    ],
+                    wait: false
+                )
             }
         }
     }
