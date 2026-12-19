@@ -53,22 +53,23 @@ def pullImage(String image) {
     }
 }
 
-def deployContainer(String image, String container, String port) {
-    withEnv([
-        "IMAGE=${image}",
-        "CONTAINER_NAME=${container}",
-        "HOST_PORT=${port}"
-    ]) {
-        sh '''
-            if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-                docker rm -f "$CONTAINER_NAME"
-            fi
-
-            docker run -d \
-                --name "$CONTAINER_NAME" \
-                --expose "$HOST_PORT" \
-                -p "$HOST_PORT:3000" \
-                "$IMAGE"
-        '''
+def deployContainer(String image, String container, String port, boolean pull = false) {
+    if (pull) {
+        pullImage(image)
     }
+
+    if (sh(
+        script: "docker container inspect ${container} >/dev/null 2>&1",
+        returnStatus: true
+    ) == 0) {
+        sh "docker rm -f ${container}"
+    }
+
+    sh """
+        docker run -d \
+            --name '${container}' \
+            --expose '${port}' \
+            -p '${port}:3000' \
+            '${image}'
+    """
 }

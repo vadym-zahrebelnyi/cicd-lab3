@@ -22,13 +22,21 @@ pipeline {
             steps {
                 script {
                     def config = environments.forBranch(params.TARGET_ENV)
-                    def image = "${config.image}:${params['Image tag']}"
 
-                    dockerOps.deployContainer(
-                        image,
-                        config.container,
-                        config.port
-                    )
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKERHUB_USER',
+                            passwordVariable: 'DOCKERHUB_TOKEN'
+                        )
+                    ]) {
+                        dockerOps.deployContainer(
+                            "${DOCKERHUB_USER}/${config.image}:${params['Image tag']}",
+                            config.container,
+                            config.port,
+                            true
+                        )
+                    }
                 }
             }
         }
